@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I Love You</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0005;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; overflow: hidden;
+    font-family: 'Dancing Script', cursive;
+  }
+  canvas { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .scene {
+    position: relative; display: flex; flex-direction: column;
+    align-items: center; gap: 16px; z-index: 10;
+  }
+  .hint {
+    color: rgba(255,120,150,0.45); font-size: 13px;
+    letter-spacing: 3px; text-transform: uppercase;
+    font-family: serif; font-style: italic; transition: opacity 0.8s;
+  }
+  #heartBtn {
+    background: none; border: none; cursor: pointer;
+    font-size: 130px; line-height: 1;
+    filter: drop-shadow(0 0 22px rgba(255,40,80,0.7));
+    transition: filter 0.3s, transform 0.15s;
+    user-select: none; outline: none;
+  }
+  #heartBtn:hover {
+    filter: drop-shadow(0 0 38px rgba(255,40,80,1));
+    transform: scale(1.07);
+  }
+  #heartBtn.exploding {
+    animation: explodeHeart 0.35s ease-in forwards;
+    pointer-events: none;
+  }
+  #heartBtn.rebuilding {
+    animation: rebuildHeart 0.6s cubic-bezier(0.175,0.885,0.32,1.275) forwards;
+  }
+  @keyframes explodeHeart {
+    0%   { transform: scale(1);   opacity: 1; }
+    40%  { transform: scale(1.5); opacity: 1; filter: drop-shadow(0 0 70px rgba(255,100,40,1)); }
+    100% { transform: scale(0);   opacity: 0; }
+  }
+  @keyframes rebuildHeart {
+    0%   { transform: scale(0); opacity: 0; }
+    60%  { transform: scale(1.25); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .love-msg {
+    font-size: 28px; color: #ff4d7a;
+    text-shadow: 0 0 14px rgba(255,60,100,0.9);
+    opacity: 0; transform: translateY(12px) scale(0.9);
+    transition: opacity 0.4s, transform 0.4s;
+    min-height: 40px;
+  }
+  .love-msg.show { opacity: 1; transform: translateY(0) scale(1); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="scene">
+  <p class="hint" id="hint">click the heart</p>
+  <button id="heartBtn">❤️</button>
+  <div class="love-msg" id="loveMsg">I love you 💕</div>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+let particles = [], words = [];
+
+class Particle {
+  constructor(x, y) {
+    this.x = x; this.y = y;
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 3 + Math.random() * 15;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed - Math.random() * 5;
+    this.life = 1;
+    this.decay = 0.01 + Math.random() * 0.022;
+    this.size = 2 + Math.random() * 8;
+    this.gravity = 0.15 + Math.random() * 0.15;
+    const hue = 320 + Math.random() * 60;
+    this.color = `hsl(${hue},100%,${55+Math.random()*20}%)`;
+    this.isEmoji = Math.random() < 0.15;
+    this.emoji = ['❤️','💖','💗','✨','💥'][Math.floor(Math.random()*5)];
+    this.rot = Math.random() * Math.PI * 2;
+    this.rotV = (Math.random()-0.5)*0.25;
+  }
+  update() {
+    this.vx *= 0.97; this.vy += this.gravity;
+    this.x += this.vx; this.y += this.vy;
+    this.rot += this.rotV; this.life -= this.decay;
+  }
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, this.life);
+    ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+    if (this.isEmoji) {
+      ctx.font = `${this.size*3.5}px serif`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(this.emoji, 0, 0);
+    } else {
+      ctx.beginPath(); ctx.arc(0,0,this.size,0,Math.PI*2);
+      ctx.fillStyle = this.color;
+      ctx.shadowColor = this.color; ctx.shadowBlur = 12;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+class WordParticle {
+  constructor(x, y, delay) {
+    this.x = x; this.y = y;
+    const angle = (-115 + Math.random()*230)*Math.PI/180;
+    const speed = 4 + Math.random()*9;
+    this.vx = Math.cos(angle)*speed;
+    this.vy = Math.sin(angle)*speed - 5 - Math.random()*4;
+    this.life = 1;
+    this.decay = 0.007 + Math.random()*0.007;
+    this.gravity = 0.07;
+    this.size = 18 + Math.random()*16;
+    this.rot = (Math.random()-0.5)*0.6;
+    this.rotV = (Math.random()-0.5)*0.025;
+    const hue = 335 + (Math.random()-0.5)*30;
+    this.color = `hsl(${hue},100%,68%)`;
+    this.born = false;
+    this.delay = delay || 0;
+    this.timer = 0;
+  }
+  update() {
+    this.timer++;
+    if (this.timer < this.delay) return;
+    this.born = true;
+    this.vx*=0.985; this.vy+=this.gravity;
+    this.x+=this.vx; this.y+=this.vy;
+    this.rot+=this.rotV; this.life-=this.decay;
+  }
+  draw() {
+    if (!this.born) return;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, this.life);
+    ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+    ctx.font = `bold ${this.size}px 'Dancing Script',cursive`;
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color; ctx.shadowBlur = 18;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('I love you', 0, 0);
+    ctx.restore();
+  }
+}
+
+// Flash overlay
+let flashes = [];
+class Flash {
+  constructor(x,y) { this.x=x; this.y=y; this.life=1; }
+  update() { this.life -= 0.05; }
+  draw() {
+    const g = ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,350);
+    g.addColorStop(0, `rgba(255,80,120,${this.life*0.6})`);
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g; ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  flashes = flashes.filter(f=>f.life>0);
+  flashes.forEach(f=>{f.update();f.draw();});
+  particles = particles.filter(p=>p.life>0);
+  words = words.filter(w=>w.life>0);
+  [...particles,...words].forEach(p=>{p.update();p.draw();});
+}
+loop();
+
+function explode(x,y) {
+  flashes.push(new Flash(x,y));
+  for(let i=0;i<140;i++) particles.push(new Particle(x,y));
+  for(let i=0;i<12;i++) words.push(new WordParticle(x,y,i*3));
+}
+
+const heartBtn = document.getElementById('heartBtn');
+const hint = document.getElementById('hint');
+const loveMsg = document.getElementById('loveMsg');
+let busy = false;
+
+heartBtn.addEventListener('click', () => {
+  if(busy) return;
+  busy = true;
+  hint.style.opacity = '0';
+
+  const r = heartBtn.getBoundingClientRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+
+  heartBtn.classList.add('exploding');
+
+  setTimeout(()=>{
+    explode(cx, cy);
+    loveMsg.classList.add('show');
+  }, 300);
+
+  setTimeout(()=>{
+    heartBtn.classList.remove('exploding');
+    heartBtn.classList.add('rebuilding');
+    setTimeout(()=>{ heartBtn.classList.remove('rebuilding'); busy=false; }, 700);
+  }, 1000);
+
+  setTimeout(()=>loveMsg.classList.remove('show'), 2500);
+});
+</script>
+</body>
+</html>
